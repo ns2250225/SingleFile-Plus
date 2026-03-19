@@ -7,6 +7,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return response.blob();
       })
       .then(blob => {
+        // 强制修正 SVG 的 MIME 类型，防止 CDN 返回错误的类型导致 base64 后不渲染或不执行动画
+        if (request.url.toLowerCase().includes('.svg')) {
+           blob = new Blob([blob], { type: 'image/svg+xml' });
+        }
         const reader = new FileReader();
         reader.onloadend = () => {
           sendResponse({ success: true, dataUrl: reader.result });

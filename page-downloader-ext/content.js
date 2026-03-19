@@ -133,9 +133,8 @@ async function startProcess() {
       }
     }
 
-    // 0.2 强制破除常见的动画隐藏状态和移除监听属性，确保离线打开时直接可见
-    // 很多动画库 (AOS, WOW, GSAP, 或者是 IntersectionObserver 自定义实现) 在元素未进入视口前会设置 opacity: 0 或 transform。
-    // 在克隆后，由于离线文件没有完整的原始执行环境，有些元素可能永远保持 opacity: 0 的状态。
+    // 0.2 处理动画状态，确保离线页面能够重新触发滚动动画
+    // 很多动画库 (AOS, WOW, GSAP 等) 在离线页面中需要被重新触发，而不是固定在“已完成”或“隐藏”状态。
     const allOriginalElements = document.querySelectorAll('*');
     const allClonedElements = docClone.querySelectorAll('*');
     
@@ -145,41 +144,57 @@ async function startProcess() {
         const cloneEl = allClonedElements[i];
         if (!cloneEl || !cloneEl.removeAttribute) continue; // 安全检查
 
-        // 移除常见的动画属性和类名
-        cloneEl.removeAttribute('data-aos');
-        cloneEl.removeAttribute('data-aos-delay');
-        cloneEl.removeAttribute('data-wow-delay');
-        cloneEl.removeAttribute('data-wow-duration');
+        // 移除已触发的动画完成类名，保留基础动画属性 (data-aos, wow)，以便离线页面滚动时重新触发
+        // 加入更多常见的滚动动画触发类名
         if (cloneEl.classList && cloneEl.classList.remove) {
-            cloneEl.classList.remove('aos-init', 'aos-animate', 'wow', 'animated', 'lazyload', 'lazyloading');
+            cloneEl.classList.remove('aos-init', 'aos-animate', 'animated', 'lazyload', 'lazyloading', 'is-visible', 'in-view', 'is-inview', 'reveal-visible');
         }
 
-        // 尝试获取对应的原始元素来对比样式 (通过索引对应通常是安全的，因为 cloneNode(true) 会保持树结构)
-        const origEl = allOriginalElements[i];
-        if (origEl && origEl.tagName === cloneEl.tagName) {
-            try {
-                const computedStyle = window.getComputedStyle(origEl);
-                if (computedStyle.opacity === '1' && cloneEl.style.opacity === '0') {
-                     cloneEl.style.opacity = '1';
-                }
-                if (computedStyle.visibility === 'visible' && cloneEl.style.visibility === 'hidden') {
-                     cloneEl.style.visibility = 'visible';
-                }
-                
-                // 激进处理：如果元素计算后是不透明的，但内联样式有 transform/opacity 导致它消失，我们直接清除这些内联动画状态
-                if (origEl.style.opacity === '0' || origEl.style.visibility === 'hidden') {
-                     cloneEl.style.opacity = '';
-                     cloneEl.style.visibility = '';
-                     cloneEl.style.transform = '';
-                     cloneEl.style.transition = '';
-                }
-            } catch (e) {
-                // 忽略跨域 iframe 等无法获取 computedStyle 的情况
+        // 判断该元素是否属于常见的滚动动画元素
+        const isAos = cloneEl.hasAttribute('data-aos');
+        const isWow = cloneEl.classList && cloneEl.classList.contains('wow');
+        const isAnimatedNode = isAos || isWow || cloneEl.hasAttribute('data-wow-delay');
+
+        if (isAnimatedNode) {
+            // 如果是动画节点，彻底清除动画执行后残留在 style 中的内联样式
+            // 否则，即使移除了 class，内联的 visibility: visible 和 animation-name 也会让它保持静止
+            if (cloneEl.style) {
+                cloneEl.style.visibility = '';
+                cloneEl.style.animationName = '';
+                // 清除可能由其他 JS 动画库直接写入的内联变换
+                cloneEl.style.opacity = '';
+                cloneEl.style.transform = '';
+                cloneEl.style.transition = '';
             }
         } else {
-             // 如果找不到对应的原节点，至少把那些强制隐藏的内联样式清掉
-             if (cloneEl.style && cloneEl.style.opacity === '0') cloneEl.style.opacity = '1';
-             if (cloneEl.style && cloneEl.style.visibility === 'hidden') cloneEl.style.visibility = 'visible';
+            // 如果不是明确的动画节点，我们才尝试破除可能导致离线后永久隐藏的样式
+            // 尝试获取对应的原始元素来对比样式 (通过索引对应通常是安全的，因为 cloneNode(true) 会保持树结构)
+            const origEl = allOriginalElements[i];
+            if (origEl && origEl.tagName === cloneEl.tagName) {
+                try {
+                    const computedStyle = window.getComputedStyle(origEl);
+                    if (computedStyle.opacity === '1' && cloneEl.style.opacity === '0') {
+                         cloneEl.style.opacity = '1';
+                    }
+                    if (computedStyle.visibility === 'visible' && cloneEl.style.visibility === 'hidden') {
+                         cloneEl.style.visibility = 'visible';
+                    }
+                    
+                    // 激进处理：如果元素计算后是不透明的，但内联样式有 transform/opacity 导致它消失，我们直接清除这些内联状态
+                    if (origEl.style.opacity === '0' || origEl.style.visibility === 'hidden') {
+                         cloneEl.style.opacity = '';
+                         cloneEl.style.visibility = '';
+                         cloneEl.style.transform = '';
+                         cloneEl.style.transition = '';
+                    }
+                } catch (e) {
+                    // 忽略跨域 iframe 等无法获取 computedStyle 的情况
+                }
+            } else {
+                 // 如果找不到对应的原节点，至少把那些强制隐藏的内联样式清掉
+                 if (cloneEl.style && cloneEl.style.opacity === '0') cloneEl.style.opacity = '1';
+                 if (cloneEl.style && cloneEl.style.visibility === 'hidden') cloneEl.style.visibility = 'visible';
+            }
         }
     }
 
@@ -235,10 +250,10 @@ async function startProcess() {
           if (absoluteSrc.toLowerCase().endsWith('.svg')) {
              const svgText = await fetchText(absoluteSrc);
              if (svgText) {
-                 // 用一个临时 div 来解析拿到的 svg 字符串
-                 const tempDiv = document.createElement('div');
-                 tempDiv.innerHTML = svgText.trim();
-                 const svgElement = tempDiv.querySelector('svg');
+                 // 使用 DOMParser 解析，防止 innerHTML 导致 SVG 的驼峰属性（如 attributeName, repeatCount, animateTransform）被转为小写而使得动画失效
+                 const parser = new DOMParser();
+                 const doc = parser.parseFromString(svgText.trim(), "image/svg+xml");
+                 const svgElement = doc.querySelector('svg');
                  if (svgElement) {
                      // 把原来 img 上的 class 和 style 复制给这个 svg
                      if (cloneImg.className) svgElement.setAttribute('class', cloneImg.className);
