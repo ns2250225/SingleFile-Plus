@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { width: 260px; padding: 15px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background-color: #f9f9f9; }
+    h3 { margin-top: 0; font-size: 16px; color: #333; text-align: center; }
+    button { width: 100%; padding: 12px; background: #007bff; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: bold; transition: background 0.3s; }
+    button:hover { background: #0056b3; }
+    button:disabled { background: #a5caff; cursor: not-allowed; }
+    #status { margin-top: 15px; font-size: 13px; color: #555; text-align: center; word-break: break-all; min-height: 40px; }
+    .spinner { display: none; margin: 10px auto; border: 3px solid #f3f3f3; border-top: 3px solid #007bff; border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <h3>网页离线保存助手</h3>
+  <button id="saveBtn">一键保存页面为单文件</button>
+  <div class="spinner" id="spinner"></div>
+  <div id="status">点击按钮开始自动打包...</div>
+  <script src="popup.js"></script>
+</body>
+</html>

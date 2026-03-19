@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "全能单文件离线网页保存助手",
+  "version": "1.0",
+  "description": "自动滚动页面到底部，下载所有HTML、样式、图片、视频和脚本，并整合成一个可离线访问的单HTML文件。",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}
